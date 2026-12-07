@@ -322,7 +322,7 @@
    ===================================================================== */
 const CONFIG = {
   // رابط تطبيق الويب من Apps Script (انظر الشرح). اتركه فارغاً للتجربة.
-  ENDPOINT: "https://script.google.com/macros/s/AKfycbxPQYiNKyF81zGS2dROTdcxb69FJCqKJWJt-W-pIndmdkMUFF0veLR1EC45hKZGR87mHQ/exec",
+  ENDPOINT: "https://script.google.com/macros/s/AKfycbx1m36rPvqtNu_485pdtn6vztQTtuDmS1AFfzw5BqNCm28OjJjH156iWGLRPRDMoCAaDQ/exec",
   // مركز الخريطة عند فتحها: ضع إحداثيات حيّكم (من خرائط Google: اضغط مطولاً ← انسخ الأرقام)
   MAP_CENTER: [32.487315, 3.647334],
   MAP_ZOOM: 16,
@@ -357,6 +357,7 @@ function show(i) {
   $("#prevBtn").hidden = i === 0;
   $("#nextBtn").textContent = i === steps.length - 1 ? "إرسال التسجيل ✓" : "التالي";
   if (i === 0 && map) setTimeout(() => map.refresh(), 50);
+  if (i > 0 && typeof track === "function") track("step" + (i + 1));
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 $("#nextBtn").onclick = () => {
@@ -629,6 +630,7 @@ async function submit() {
     }
     $("#form").hidden = true; $("#nav").hidden = true; $("#progress").hidden = true; $("#stepLabel").hidden = true;
     $("#done").hidden = false; ov.classList.remove("on"); window.scrollTo({ top: 0 });
+    track("done");
   } catch (err) {
     console.error(err);
     ov.classList.remove("on");
@@ -639,8 +641,25 @@ async function submit() {
 
 show(0);
 
-// إيقاظ الخادم مسبقاً عند فتح الصفحة حتى يكون الإرسال أسرع
-if (CONFIG.ENDPOINT) { try { fetch(CONFIG.ENDPOINT, { mode: "no-cors" }).catch(() => {}); } catch (_) {} }
+/* ---------- إحصائيات الزوار (بدون أي معلومات شخصية) ---------- */
+const visitor = (() => {
+  let id = null, returning = false;
+  try { id = localStorage.getItem("vid"); returning = !!id; } catch (_) {}
+  if (!id) { id = Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+             try { localStorage.setItem("vid", id); } catch (_) {} }
+  return { id, returning };
+})();
+const sentEvents = new Set();
+function track(event) {
+  if (!CONFIG.ENDPOINT || sentEvents.has(event)) return;
+  sentEvents.add(event);
+  try {
+    fetch(CONFIG.ENDPOINT, { method: "POST", mode: "no-cors", keepalive: true,
+      body: JSON.stringify({ type: "event", event, visitor: visitor.id, returning: visitor.returning,
+                             mobile: /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) }) }).catch(() => {});
+  } catch (_) {}
+}
+track("visit");   // يسجّل الزيارة ويوقظ الخادم في الوقت نفسه
 </script>
 </body>
 </html>
