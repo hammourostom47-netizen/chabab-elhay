@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0f6e56">
+<meta name="description" content="استمارة تسجيل شباب الحي في البرنامج الترفيهي: أنشطة رياضية وثقافية وفنية، وجمع اقتراحات الشباب لتنظيمها.">
 <title>التسجيل في البرنامج الترفيهي لشباب الحي</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <style>
@@ -168,8 +169,9 @@
           <label><input type="radio" name="gender" value="ذكر"><span>ذكر</span></label>
           <label><input type="radio" name="gender" value="أنثى"><span>أنثى</span></label>
         </div><div class="error">اختر إجابة</div></div>
-      <div class="field"><label class="req" for="phone">رقم الهاتف</label>
-        <input type="tel" id="phone" name="phone" required inputmode="numeric" placeholder="06XXXXXXXX" dir="ltr" style="text-align:right">
+      <div class="field"><label for="phone">رقم الهاتف <span class="opt">(اختياري)</span></label>
+        <input type="tel" id="phone" name="phone" inputmode="numeric" placeholder="06XXXXXXXX" dir="ltr" style="text-align:right">
+        <div class="hint">إن لم يكن لديك رقم، اتركه فارغاً</div>
         <div class="error">رقم من 10 أرقام يبدأ بـ 05 أو 06 أو 07</div></div>
       <div class="field"><label for="email">البريد الإلكتروني <span class="opt">(اختياري)</span></label>
         <input type="email" id="email" name="email" dir="ltr" style="text-align:right"></div>
@@ -282,10 +284,16 @@
 
   <section class="card done" id="done" hidden>
     <div class="big">🎉</div>
-    <h2>تم تسجيلك بنجاح!</h2>
-    <p>شكراً لك، سنتواصل معك قريباً بخصوص مواعيد الأنشطة.</p>
+    <h2 id="doneTitle">تم تسجيلك بنجاح!</h2>
+    <p id="doneText">شكراً لك، سنتواصل معك قريباً بخصوص مواعيد الأنشطة.</p>
+    <button type="button" class="btn-sm ghost" id="anotherBtn" hidden style="margin-top:10px">تسجيل أخ أو أخت من نفس الهاتف</button>
   </section>
 </div>
+
+<footer style="max-width:560px;margin:4px auto 0;padding:0 18px 20px;font-size:12.5px;color:#66756f;text-align:center;line-height:1.7">
+  هذه الصفحة من تنظيم <b>شباب الحي</b> لتسجيل المشاركين في البرنامج الترفيهي (أنشطة رياضية وثقافية وفنية).<br>
+  لا نطلب أي كلمة سر أو معلومات بنكية. المعلومات تُستعمل فقط لتنظيم الأنشطة ولا تُشارك مع أي جهة.
+</footer>
 
 <nav class="nav" id="nav">
   <div class="in">
@@ -379,10 +387,10 @@ function setInvalid(field, bad) { field.classList.toggle("invalid", bad); return
 function validate(step) {
   let ok = true;
   $$("input[required]", step).forEach(inp => {
-    let bad = !inp.value.trim();
-    if (inp.id === "phone") bad = !/^0[5-7]\d{8}$/.test(inp.value.replace(/\s/g, ""));
-    ok = setInvalid(inp.closest(".field"), bad) && ok;
+    ok = setInvalid(inp.closest(".field"), !inp.value.trim()) && ok;
   });
+  const ph = $("#phone", step);
+  if (ph) { const v = ph.value.replace(/\s/g, ""); ok = setInvalid(ph.closest(".field"), !!v && !/^0[5-7]\d{8}$/.test(v)) && ok; }
   $$(".chips[data-required]", step).forEach(g => {
     ok = setInvalid(g.closest(".field"), !$("input:checked", g)) && ok;
   });
@@ -614,7 +622,9 @@ async function submit() {
       talent: f.talent.value.trim(), contribute: vals("contribute").join("، "),
       committee: vals("committee")[0] || "", times: vals("times").join("، "),
       suggestions: f.suggestions.value.trim(), difficulties: f.difficulties.value.trim(),
-      audio: {}
+      audio: {},
+      visitor: visitor.id,
+      fillSeconds: Math.round((Date.now() - pageOpened) / 1000)
     };
     for (const [k, v] of Object.entries(voices)) {
       payload.audio[k] = { data: await blobToB64(v.blob), mime: v.mime, duration: v.duration };
@@ -626,10 +636,26 @@ async function submit() {
     } else {
       const r = await fetch(CONFIG.ENDPOINT, { method: "POST", body: JSON.stringify(payload) });
       const j = await r.json();
-      if (!j.ok) throw new Error(j.error || "خطأ");
+      if (!j.ok) {
+        ov.classList.remove("on"); btn.disabled = false; btn.textContent = "إرسال التسجيل ✓";
+        if (j.code === "dup_phone" || j.code === "bad_phone") {
+          show(current = 0);
+          $("#phone").closest(".field").classList.add("invalid");
+          $("#phone").closest(".field").querySelector(".error").textContent =
+            j.code === "dup_phone" ? "أنت مسجّل مسبقاً بهذا الرقم" : "رقم الهاتف غير صحيح";
+          toast(j.code === "dup_phone" ? "أنت مسجّل مسبقاً بهذا الرقم ⚠️" : "رقم الهاتف غير صحيح", 4000);
+          return;
+        }
+        if (j.code === "dup_person") {
+          show(current = 0); toast("هذا الشخص مسجّل مسبقاً (نفس الاسم واللقب وتاريخ الميلاد) ⚠️", 5000); return;
+        }
+        if (j.code === "device_limit") { toast("تم بلوغ الحد الأقصى للتسجيلات من هذا الهاتف", 4500); return; }
+        throw new Error(j.error || "خطأ");
+      }
     }
     $("#form").hidden = true; $("#nav").hidden = true; $("#progress").hidden = true; $("#stepLabel").hidden = true;
     $("#done").hidden = false; ov.classList.remove("on"); window.scrollTo({ top: 0 });
+    try { localStorage.setItem("registered", payload.firstName || "1"); } catch (_) {}
     track("done");
   } catch (err) {
     console.error(err);
@@ -660,6 +686,28 @@ function track(event) {
   } catch (_) {}
 }
 track("visit");   // يسجّل الزيارة ويوقظ الخادم في الوقت نفسه
+
+/* ---------- منع التسجيل المتكرر من نفس الهاتف ---------- */
+const pageOpened = Date.now();
+function showForm() {
+  $("#done").hidden = true; $("#form").hidden = false; $("#nav").hidden = false;
+  $("#progress").hidden = false; $("#stepLabel").hidden = false;
+}
+(() => {
+  let reg = null; try { reg = localStorage.getItem("registered"); } catch (_) {}
+  if (!reg) return;
+  $("#form").hidden = true; $("#nav").hidden = true; $("#progress").hidden = true; $("#stepLabel").hidden = true;
+  $("#doneTitle").textContent = "أنت مسجّل مسبقاً ✓";
+  $("#doneText").textContent = "تم استلام تسجيلك من قبل، شكراً لك! سنتواصل معك قريباً.";
+  $("#done").hidden = false; $("#anotherBtn").hidden = false;
+})();
+$("#phone").addEventListener("input", () => {
+  $("#phone").closest(".field").querySelector(".error").textContent = "رقم من 10 أرقام يبدأ بـ 05 أو 06 أو 07";
+});
+$("#anotherBtn").onclick = () => {
+  $("#form").reset(); Object.keys(voices).forEach(k => $(`.voice-field[data-key="${k}"] .del`).click());
+  $("#clearLoc").click(); showForm(); show(current = 0);
+};
 </script>
 </body>
 </html>
