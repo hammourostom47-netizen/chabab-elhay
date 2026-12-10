@@ -132,6 +132,9 @@
   @keyframes spin{to{transform:rotate(360deg)}}
   .overlay b{color:var(--green);font-size:18px}
   .overlay small{color:var(--muted)}
+  .parent-note{background:#fff8e6;border:1px solid #f5d58a;color:#6b4e00;border-radius:12px;
+               padding:10px 13px;font-size:14px;margin-bottom:14px;line-height:1.7}
+  .parent-note[hidden]{display:none}
   .demo{background:#fff8e6;border:1px solid #f5d58a;color:#7a5600;font-size:13px;
         padding:8px 12px;border-radius:10px;margin-bottom:12px;display:none}
 </style>
@@ -153,8 +156,19 @@
     <!-- ===== 1. المعلومات الشخصية ===== -->
     <section class="step card" data-title="المعلومات الشخصية">
       <h2>👤 المعلومات الشخصية</h2>
+      <div class="field"><span class="q req">من يملأ الاستمارة؟</span>
+        <div class="chips" data-group="registrant" data-required>
+          <label><input type="radio" name="registrant" value="الشاب نفسه"><span>🙋 أسجّل نفسي</span></label>
+          <label><input type="radio" name="registrant" value="الولي"><span>👨‍👦 أنا وليّ أسجّل ابني / أبنائي</span></label>
+        </div><div class="error">اختر إجابة</div></div>
+      <div class="parent-note" hidden>💬 <b>قبل أن تبدأ:</b> يُرجى الجلوس مع ابنك ومشاورته وأخذ رأيه أثناء ملء الاستمارة، خاصة في الأنشطة التي يحبها واقتراحاته. هذا البرنامج له، ورأيه هو الأهم 🙏<br>ويمكنك أن تتركه يسجّل اقتراحاته <b>بصوته</b> 🎤</div>
+      <div class="field" id="guardianBox" hidden>
+        <label class="req" for="guardianName">اسم الولي ولقبه</label>
+        <input type="text" id="guardianName" name="guardianName" autocomplete="name">
+        <div class="hint">بعد إرسال تسجيل الابن الأول، يمكنك تسجيل إخوته مباشرة دون إعادة كتابة معلوماتك.</div>
+        <div class="error">اكتب اسم الولي</div></div>
       <div class="row2">
-        <div class="field"><label class="req" for="firstName">الاسم</label>
+        <div class="field"><label class="req" for="firstName" id="firstNameLbl">الاسم</label>
           <input type="text" id="firstName" name="firstName" required autocomplete="given-name">
           <div class="error">اكتب اسمك</div></div>
         <div class="field"><label class="req" for="lastName">اللقب</label>
@@ -164,14 +178,9 @@
       <div class="field"><label class="req" for="birthDate">تاريخ الميلاد</label>
         <input type="date" id="birthDate" name="birthDate" required>
         <div class="error">اختر تاريخ ميلادك</div></div>
-      <div class="field"><span class="q req">الجنس</span>
-        <div class="chips" data-group="gender" data-required>
-          <label><input type="radio" name="gender" value="ذكر"><span>ذكر</span></label>
-          <label><input type="radio" name="gender" value="أنثى"><span>أنثى</span></label>
-        </div><div class="error">اختر إجابة</div></div>
-      <div class="field"><label for="phone">رقم الهاتف <span class="opt">(اختياري)</span></label>
+      <div class="field"><label for="phone" id="phoneLbl">رقم الهاتف <span class="opt">(اختياري)</span></label>
         <input type="tel" id="phone" name="phone" inputmode="numeric" placeholder="06XXXXXXXX" dir="ltr" style="text-align:right">
-        <div class="hint">إن لم يكن لديك رقم، اتركه فارغاً</div>
+        <div class="hint" id="phoneHint">إن لم يكن لديك رقم، اتركه فارغاً</div>
         <div class="error">رقم من 10 أرقام يبدأ بـ 05 أو 06 أو 07</div></div>
       <div class="field"><label for="email">البريد الإلكتروني <span class="opt">(اختياري)</span></label>
         <input type="email" id="email" name="email" dir="ltr" style="text-align:right"></div>
@@ -217,6 +226,7 @@
     <!-- ===== 3. الاهتمامات ===== -->
     <section class="step card" data-title="الاهتمامات والمواهب">
       <h2>⭐ الاهتمامات والمواهب</h2>
+      <div class="parent-note" hidden>💬 اسأل ابنك: ما الأنشطة التي يحبها فعلاً؟ اختر حسب رغبته هو.</div>
       <div class="field"><span class="q req">ما هي الأنشطة التي تهمك؟</span>
         <div class="hint" style="margin:-2px 0 8px">يمكنك اختيار أكثر من نشاط</div>
         <div class="chips" data-group="interests" data-required>
@@ -244,6 +254,7 @@
     <!-- ===== 4. المساهمة والاقتراحات ===== -->
     <section class="step card" data-title="المساهمة والاقتراحات">
       <h2>🤝 المساهمة والاقتراحات</h2>
+      <div class="parent-note" hidden>💬 أعطِ الهاتف لابنك ليقول اقتراحه بصوته 🎤، أو اكتب ما يقترحه هو.</div>
       <div class="field"><span class="q">بماذا يمكنك المساهمة في التنظيم؟</span>
         <div class="chips" data-group="contribute">
           <label><input type="checkbox" name="contribute" value="التنظيم والتنسيق"><span>التنظيم والتنسيق</span></label>
@@ -390,12 +401,16 @@ function validate(step) {
     ok = setInvalid(inp.closest(".field"), !inp.value.trim()) && ok;
   });
   const ph = $("#phone", step);
-  if (ph) { const v = ph.value.replace(/\s/g, ""); ok = setInvalid(ph.closest(".field"), !!v && !/^0[5-7]\d{8}$/.test(v)) && ok; }
+  if (ph) { const v = ph.value.replace(/\s/g, "");
+            ok = setInvalid(ph.closest(".field"), (isParent() && !v) || (!!v && !/^0[5-7]\d{8}$/.test(v))) && ok; }
+  if (step.contains($("#guardianBox")) && isParent())
+    ok = setInvalid($("#guardianBox"), !$("#guardianName").value.trim()) && ok;
   $$(".chips[data-required]", step).forEach(g => {
     ok = setInvalid(g.closest(".field"), !$("input:checked", g)) && ok;
   });
   $$(".voice-field[data-required]", step).forEach(f => {
     const k = f.dataset.key;
+    if (siblingMode) return;   // للابن الثاني وما بعده: الاقتراحات اختيارية
     ok = setInvalid(f, !$("textarea", f).value.trim() && !voices[k]) && ok;
   });
   const firstBad = $(".invalid", step);
@@ -614,7 +629,9 @@ async function submit() {
     if ($("#interestsOther").value.trim()) interests.push($("#interestsOther").value.trim());
     const payload = {
       firstName: f.firstName.value.trim(), lastName: f.lastName.value.trim(),
-      birthDate: f.birthDate.value, age: age(), gender: vals("gender")[0] || "",
+      birthDate: f.birthDate.value, age: age(),
+      registrant: vals("registrant")[0] || "",
+      guardian: isParent() ? f.guardianName.value.trim() : "",
       phone: f.phone.value.replace(/\s/g, ""), email: f.email.value.trim(),
       address: f.address.value.trim(), lat: loc.lat, lng: loc.lng,
       education: vals("education")[0] || "", status: vals("status")[0] || "",
@@ -642,8 +659,8 @@ async function submit() {
           show(current = 0);
           $("#phone").closest(".field").classList.add("invalid");
           $("#phone").closest(".field").querySelector(".error").textContent =
-            j.code === "dup_phone" ? "أنت مسجّل مسبقاً بهذا الرقم" : "رقم الهاتف غير صحيح";
-          toast(j.code === "dup_phone" ? "أنت مسجّل مسبقاً بهذا الرقم ⚠️" : "رقم الهاتف غير صحيح", 4000);
+            j.code === "dup_phone" ? (isParent() ? "هذا الابن مسجّل مسبقاً بهذا الرقم" : "أنت مسجّل مسبقاً بهذا الرقم") : "رقم الهاتف غير صحيح";
+          toast(j.code === "dup_phone" ? (isParent() ? "هذا الابن مسجّل مسبقاً ⚠️" : "أنت مسجّل مسبقاً بهذا الرقم ⚠️") : "رقم الهاتف غير صحيح", 4000);
           return;
         }
         if (j.code === "dup_person") {
@@ -655,7 +672,17 @@ async function submit() {
     }
     $("#form").hidden = true; $("#nav").hidden = true; $("#progress").hidden = true; $("#stepLabel").hidden = true;
     $("#done").hidden = false; ov.classList.remove("on"); window.scrollTo({ top: 0 });
-    try { localStorage.setItem("registered", payload.firstName || "1"); } catch (_) {}
+    try { localStorage.setItem("registered", isParent() ? "parent" : "self"); } catch (_) {}
+    if (isParent()) {
+      $("#doneTitle").textContent = "تم تسجيل " + payload.firstName + " بنجاح! 🎉";
+      $("#doneText").textContent = "هل لديك ابن آخر تريد تسجيله؟ معلوماتك محفوظة، تكتب فقط معلومات الابن.";
+      $("#anotherBtn").textContent = "➕ تسجيل ابن آخر"; $("#anotherBtn").className = "btn primary"; $("#anotherBtn").style.marginTop = "14px";
+      $("#anotherBtn").hidden = false;
+    } else {
+      $("#doneTitle").textContent = "تم تسجيلك بنجاح!";
+      $("#doneText").textContent = "شكراً لك، سنتواصل معك قريباً بخصوص مواعيد الأنشطة.";
+      $("#anotherBtn").hidden = true;
+    }
     track("done");
   } catch (err) {
     console.error(err);
@@ -697,17 +724,47 @@ function showForm() {
   let reg = null; try { reg = localStorage.getItem("registered"); } catch (_) {}
   if (!reg) return;
   $("#form").hidden = true; $("#nav").hidden = true; $("#progress").hidden = true; $("#stepLabel").hidden = true;
-  $("#doneTitle").textContent = "أنت مسجّل مسبقاً ✓";
-  $("#doneText").textContent = "تم استلام تسجيلك من قبل، شكراً لك! سنتواصل معك قريباً.";
+  $("#doneTitle").textContent = "تم التسجيل من هذا الهاتف مسبقاً ✓";
+  $("#doneText").textContent = "شكراً لك! سنتواصل معك قريباً.";
+  $("#anotherBtn").textContent = "تسجيل شخص آخر (ابن أو أخ) من نفس الهاتف";
   $("#done").hidden = false; $("#anotherBtn").hidden = false;
 })();
 $("#phone").addEventListener("input", () => {
   $("#phone").closest(".field").querySelector(".error").textContent = "رقم من 10 أرقام يبدأ بـ 05 أو 06 أو 07";
 });
 $("#anotherBtn").onclick = () => {
-  $("#form").reset(); Object.keys(voices).forEach(k => $(`.voice-field[data-key="${k}"] .del`).click());
-  $("#clearLoc").click(); showForm(); show(current = 0);
+  if (!(isParent() && $("#guardianName").value.trim())) {
+    // استمارة جديدة فارغة (بعد إعادة فتح الصفحة، أو تسجيل أخ)
+    $("#form").reset(); Object.keys(voices).forEach(k => $(`.voice-field[data-key="${k}"] .del`).click());
+    $("#clearLoc").click(); siblingMode = false; updateMode(); sentEvents.delete("done");
+    showForm(); show(current = 0); return;
+  }
+  // الولي يسجّل ابناً آخر: نحتفظ بمعلومات العائلة ونمسح معلومات الابن فقط
+  ["firstName", "birthDate", "specialty", "interestsOther", "talent"].forEach(id => { const el = $("#" + id) || $(`[name="${id}"]`); if (el) el.value = ""; });
+  ["education", "status", "interests"].forEach(n => $$(`input[name="${n}"]`).forEach(i => i.checked = false));
+  ["talent", "suggestions", "difficulties"].forEach(k => { if (voices[k]) $(`.voice-field[data-key="${k}"] .del`).click(); });
+  $$(".invalid").forEach(x => x.classList.remove("invalid"));
+  siblingMode = true; sentEvents.delete("done");
+  const btn = $("#nextBtn"); btn.disabled = false;
+  showForm(); show(current = 0);
+  setTimeout(() => $("#firstName").focus(), 300);
+  toast("معلومات العائلة محفوظة ✓ اكتب معلومات الابن الآخر", 3500);
 };
+
+/* ---------- وضع الولي ---------- */
+let siblingMode = false;
+function isParent() { return (vals("registrant")[0] || "") === "الولي"; }
+function updateMode() {
+  const p = isParent();
+  $("#guardianBox").hidden = !p;
+  $$(".parent-note").forEach(n => n.hidden = !p);
+  $("#firstNameLbl").textContent = p ? "اسم الابن" : "الاسم";
+  $("#phoneLbl").innerHTML = p ? "رقم هاتف الولي" : 'رقم الهاتف <span class="opt">(اختياري)</span>';
+  $("#phoneLbl").classList.toggle("req", p);
+  $("#phoneHint").textContent = p ? "للتواصل معك بخصوص أنشطة ابنك" : "إن لم يكن لديك رقم، اتركه فارغاً";
+}
+$$('input[name="registrant"]').forEach(r => r.addEventListener("change", updateMode));
+updateMode();
 </script>
 </body>
 </html>
